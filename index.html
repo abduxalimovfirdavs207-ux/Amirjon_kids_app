@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="uz"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
+<title>Amirjon — bolalar kiyimi</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<script>
+  window.va = window.va || function () { (window.vaq = window.vaq || []).push(arguments); };
+</script>
+<script defer src="/_vercel/insights/script.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@500;700;900&display=swap" rel="stylesheet">
+<style>
+:root{--bg:var(--tg-theme-bg-color,#fff);--tx:var(--tg-theme-text-color,#17243d);--mu:var(--tg-theme-hint-color,#6d7688);--sf:var(--tg-theme-secondary-bg-color,#eef3fb);--ac:#2457d6;--sun:#ffd23f}
+*{box-sizing:border-box;margin:0}
+body{background:var(--bg);color:var(--tx);font:500 15px/1.4 Nunito,system-ui,sans-serif;padding-bottom:90px}
+header{background:var(--sun);color:#17243d;padding:18px 16px 26px;border-radius:0 0 50% 50%/0 0 18px 18px}
+h1{font-size:30px;font-weight:900}h2{font-size:20px;margin-bottom:12px}
+main{padding:12px 16px}
+button,input,select{font:inherit;color:inherit}
+button{border:0;border-radius:14px;padding:10px 14px;background:var(--sf);font-weight:700;cursor:pointer}
+.p{background:var(--ac);color:#fff}
+input,select{width:100%;padding:13px;border-radius:12px;border:2px solid var(--sf);background:var(--bg);margin-bottom:10px}
+.chips{display:flex;gap:8px;overflow-x:auto;padding-bottom:12px}.chips button{white-space:nowrap}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:18px 12px}
+.ph{width:100%;aspect-ratio:3/4;object-fit:cover;border-radius:90px 90px 16px 16px;background:var(--sf)}
+.card b{display:block;font-size:17px}.card button,.card select{width:100%;margin-top:6px}.card select{padding:8px;margin-bottom:0}
+.row{display:flex;gap:10px;align-items:center;margin-bottom:12px}.row img{width:56px;height:70px;object-fit:cover;border-radius:12px}.row div{flex:1}
+nav{position:fixed;bottom:0;left:0;right:0;display:flex;gap:8px;padding:10px 12px calc(10px + env(safe-area-inset-bottom));background:var(--bg);border-top:1px solid var(--sf)}
+nav button{flex:1}
+.empty{text-align:center;color:var(--mu);padding:48px 0}
+</style></head><body>
+<header><h1>Amirjon</h1>Bolalar kiyimi do‘koni</header>
+<main id="m"><p class="empty">Yuklanmoqda…</p></main><nav id="n"></nav>
+<script>
+const tg=window.Telegram.WebApp;tg.ready();tg.expand();
+const CATS=['O‘g‘il bolalar','Qiz bolalar','Chaqaloqlar'];
+let P=[],admin=false,view='shop',cat='',edit={},cart=[],busy=false;
+try{cart=JSON.parse(localStorage.cart||'[]')}catch(e){}
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const som=n=>n.toLocaleString('ru-RU')+' so‘m';
+const img=p=>p.v?`/api?img=${p.id}&v=${p.v}`:'data:image/gif;base64,R0lGODlhAQABAAAAACw=';
+const keep=()=>{try{localStorage.cart=JSON.stringify(cart)}catch(e){}};
+async function api(body){
+  const r=await fetch('/api',{method:body?'POST':'GET',headers:{'Content-Type':'application/json','X-Init-Data':tg.initData},body:body&&JSON.stringify(body)});
+  const j=await r.json();if(!r.ok)throw Error(j.error);return j;
+}
+async function load(){
+  try{const j=await api();P=j.products;admin=j.admin;render()}
+  catch(e){$('m').innerHTML=`<p class="empty">${esc(e.message)}</p><button class="p" onclick="load()">Qayta urinish</button>`}
+}
+function go(v){view=v;edit={};render();scrollTo(0,0)}
+function render(){
+  const count=cart.reduce((s,i)=>s+i.qty,0);
+  $('n').innerHTML=[['shop','Do‘kon'],['cart',`Savat (${count})`],...(admin?[['admin','Boshqaruv']]:[])].map(([v,t])=>`<button class="${view==v?'p':''}" onclick="go('${v}')">${t}</button>`).join('');
+  $('m').innerHTML={shop,cart:basket,admin:panel}[view]();
+}
+function shop(){
+  const list=P.filter(p=>!cat||p.cat==cat);
+  return `<div class="chips">${['',...CATS].map((c,i)=>`<button class="${cat==c?'p':''}" onclick="cat=['',...CATS][${i}];render()">${c||'Hammasi'}</button>`).join('')}</div>`+
+  (list.length?`<div class="grid">${list.map(p=>`<div class="card"><img class="ph" loading="lazy" src="${img(p)}" alt="${esc(p.name)}"><b>${som(p.price)}</b>${esc(p.name)}
+  ${p.sizes?`<select id="s${p.id}" aria-label="O‘lcham"><option value="">O‘lcham tanlang</option>${p.sizes.split(',').map(s=>`<option>${esc(s.trim())}</option>`).join('')}</select>`:''}
+  <button class="p" onclick="add(${p.id})">Savatga qo‘shish</button></div>`).join('')}</div>`:'<p class="empty">Bu bo‘limda hozircha mahsulot yo‘q.</p>');
+}
+function add(id){
+  const s=$('s'+id),size=s?s.value:'';
+  if(s&&!size)return tg.showAlert('Avval o‘lchamni tanlang');
+  const i=cart.find(x=>x.id==id&&x.size==size);i?i.qty++:cart.push({id,size,qty:1});
+  keep();tg.HapticFeedback?.notificationOccurred('success');
+  const v=s?.value;render();if(v)$('s'+id).value=v;
+}
+function qty(n,d){cart[n].qty+=d;if(cart[n].qty<1)cart.splice(n,1);keep();render()}
+const form={name:tg.initDataUnsafe.user?.first_name||'',phone:'',address:''};
+function basket(){
+  cart=cart.filter(i=>P.some(p=>p.id==i.id));
+  if(!cart.length)return '<p class="empty">Savat bo‘sh.</p><button class="p" style="width:100%" onclick="go(\'shop\')">Kiyim tanlash</button>';
+  let total=0;
+  const rows=cart.map((i,n)=>{const p=P.find(x=>x.id==i.id);total+=p.price*i.qty;return `<div class="row"><img src="${img(p)}" alt=""><div><b>${esc(p.name)}</b><br>${i.size?esc(i.size)+', ':''}${som(p.price)}</div><button aria-label="Kamaytirish" onclick="qty(${n},-1)">−</button>${i.qty}<button aria-label="Ko‘paytirish" onclick="qty(${n},1)">+</button></div>`}).join('');
+  const f=(k,t,type)=>`<input type="${type}" placeholder="${t}" aria-label="${t}" value="${esc(form[k])}" oninput="form.${k}=this.value">`;
+  return `${rows}<h2>Jami: ${som(total)}</h2>${f('name','Ismingiz','text')}${f('phone','Telefon raqamingiz','tel')}${f('address','Yetkazib berish manzili','text')}<button id="go" class="p" style="width:100%" onclick="order()">Buyurtma berish</button>`;
+}
+async function order(){
+  if(busy)return;busy=true;$('go').textContent='Yuborilmoqda…';
+  try{await api({action:'order',items:cart,...form});cart=[];keep();go('shop');tg.showAlert('Buyurtmangiz qabul qilindi. Tez orada bog‘lanamiz!')}
+  catch(e){tg.showAlert(e.message);render()}
+  busy=false;
+}
+function panel(){
+  const v=k=>esc(edit[k]);
+  return `<h2>${edit.id?'Mahsulotni tahrirlash':'Yangi mahsulot'}</h2>
+  <input id="an" placeholder="Nomi" value="${v('name')}"><input id="ap" type="number" inputmode="numeric" placeholder="Narxi (so‘mda)" value="${v('price')}">
+  <select id="ac">${CATS.map(c=>`<option ${edit.cat==c?'selected':''}>${c}</option>`).join('')}</select>
+  <input id="as" placeholder="O‘lchamlar, masalan: 86, 92, 98" value="${v('sizes')}">
+  <input id="af" type="file" accept="image/*" aria-label="Rasm">
+  <button id="sv" class="p" style="width:100%;margin-bottom:24px" onclick="save()">Saqlash</button>
+  ${P.map((p,n)=>`<div class="row"><img src="${img(p)}" alt=""><div>${esc(p.name)}<br><b>${som(p.price)}</b></div><button onclick="edit=P[${n}];render();scrollTo(0,0)">Tahrirlash</button><button onclick="del(${p.id})">O‘chirish</button></div>`).join('')}`;
+}
+async function shrink(file){
+  const b=await createImageBitmap(file),k=Math.min(1,800/Math.max(b.width,b.height)),c=document.createElement('canvas');
+  c.width=b.width*k;c.height=b.height*k;
+  const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(b,0,0,c.width,c.height);
+  return c.toDataURL('image/jpeg',.75).split(',')[1];
+}
+async function save(){
+  if(busy)return;busy=true;const btn=$('sv');btn.textContent='Saqlanmoqda…';
+  try{
+    const f=$('af').files[0];
+    await api({action:'save',id:edit.id,name:$('an').value,price:$('ap').value,cat:$('ac').value,sizes:$('as').value,image:f?await shrink(f):''});
+    edit={};await load();tg.showAlert('Saqlandi');
+  }catch(e){tg.showAlert(e.message);btn.textContent='Saqlash'}
+  busy=false;
+}
+function del(id){tg.showConfirm('Mahsulot o‘chirilsinmi?',async ok=>{if(!ok)return;try{await api({action:'delete',id});await load()}catch(e){tg.showAlert(e.message)}})}
+load();
+</script></body></html>
